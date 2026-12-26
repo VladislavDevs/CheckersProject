@@ -5,6 +5,7 @@ import org.example.ai.PlayerFactory;
 import org.example.gui.CheckersGUI;
 
 import javax.swing.SwingUtilities;
+import java.util.InputMismatchException;
 import java.util.Scanner;
 
 public class Main {
@@ -43,35 +44,55 @@ public class Main {
         System.out.println("  2) Графика (Swing)");
         System.out.print("Ваш выбор [1-2]: ");
 
-        String choice = scanner.nextLine().trim();
+        String choice = readLine(scanner);
         return switch (choice) {
             case "1", "console" -> "console";
             case "2", "gui"     -> "gui";
-            default -> {
-                System.err.println("Неверный выбор: " + choice);
-                System.exit(1);
-                yield null;
-            }
+            default -> failChoice(choice);
         };
     }
 
     private static String askMode(Scanner scanner) {
         System.out.println();
         System.out.println("Выберите режим:");
-        System.out.println("  1) demo — компьютер против компьютера");
-        System.out.println("  2) play — человек против компьютера");
-        System.out.print("Ваш выбор [1-2]: ");
+        System.out.println("  1) demo     — компьютер против компьютера");
+        System.out.println("  2) play     — человек против компьютера");
+        System.out.println("  3) hotseat  — два игрока за одним компьютером");
+        System.out.print("Ваш выбор [1-3]: ");
 
-        String choice = scanner.nextLine().trim();
+        String choice = readLine(scanner);
         return switch (choice) {
-            case "1", "demo" -> "demo";
-            case "2", "play" -> "play";
-            default -> {
-                System.err.println("Неверный выбор: " + choice);
-                System.exit(1);
-                yield null;
-            }
+            case "1", "demo"    -> "demo";
+            case "2", "play"    -> "play";
+            case "3", "hotseat" -> "hotseat";
+            default -> failChoice(choice);
         };
+    }
+
+    // ---------- Чтение строки из консоли с обработкой исключений ----------
+
+    private static String readLine(Scanner scanner) {
+        try {
+            return scanner.nextLine().trim();
+        } catch (IllegalStateException e) {
+            // Scanner закрыт или поток недоступен
+            System.err.println("Не удалось прочитать ввод: " + e.getMessage());
+            System.exit(1);
+            return null;
+        } catch (InputMismatchException e) {
+            // На случай, если scanner переключён в другой режим
+            System.err.println("Неожиданный формат ввода: " + e.getMessage());
+            scanner.nextLine(); // сброс буфера
+            return "";
+        } finally {
+            System.out.flush();
+        }
+    }
+
+    private static String failChoice(String choice) {
+        System.err.println("Неверный выбор: " + choice);
+        System.exit(1);
+        return null;
     }
 
     // ---------- Запуск консольной версии ----------
@@ -80,12 +101,19 @@ public class Main {
         Player white;
         Player black;
 
-        if ("demo".equalsIgnoreCase(mode)) {
-            white = PlayerFactory.createAi("Белые AI");
-            black = PlayerFactory.createAi("Чёрные AI");
-        } else {
-            white = PlayerFactory.createHuman(scanner, "Человек");
-            black = PlayerFactory.createAi("Компьютер");
+        switch (mode.toLowerCase()) {
+            case "demo" -> {
+                white = PlayerFactory.createAi("Белые AI");
+                black = PlayerFactory.createAi("Чёрные AI");
+            }
+            case "hotseat" -> {
+                white = PlayerFactory.createHuman(scanner, "Игрок 1 (белые)");
+                black = PlayerFactory.createHuman(scanner, "Игрок 2 (чёрные)");
+            }
+            default -> {
+                white = PlayerFactory.createHuman(scanner, "Человек");
+                black = PlayerFactory.createAi("Компьютер");
+            }
         }
 
         Game game = new Game(white, black);
@@ -95,7 +123,6 @@ public class Main {
     // ---------- Запуск графической версии ----------
 
     private static void runGui(String mode) {
-        // Swing нужно запускать в EDT
         SwingUtilities.invokeLater(() -> new CheckersGUI(mode));
     }
 }
