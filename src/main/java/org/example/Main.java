@@ -2,67 +2,100 @@ package org.example;
 
 import org.example.ai.Player;
 import org.example.ai.PlayerFactory;
+import org.example.gui.CheckersGUI;
 
+import javax.swing.SwingUtilities;
 import java.util.Scanner;
 
-/**
- * Точка входа. Принимает режим через аргументы командной строки:
- *   demo — AI vs AI (случайный компьютер)
- *   ai — человек против компьютера
- *   pvp — два пользователя
- */
 public class Main {
 
-    private static final String MODE_DEMO = "demo";
-    private static final String MODE_AI   = "ai";
-    private static final String MODE_PVP  = "pvp";
-
     public static void main(String[] args) {
-        String mode = args.length > 0 ? args[0] : MODE_DEMO;
+        // Если переданы аргументы — меню пропускаем
+        String graphics = args.length >= 1 ? args[0] : null;
+        String mode     = args.length >= 2 ? args[1] : null;
 
-        try (Scanner scanner = new Scanner(System.in)) {
-            switch (mode.toLowerCase()) {
-                case MODE_DEMO:
-                    runDemo();
-                    break;
-                case MODE_AI:
-                    runHumanVsComputer(scanner);
-                    break;
-                case MODE_PVP:
-                    runPlayerVsPlayer(scanner);
-                    break;
-                default:
-                    System.err.println("Неизвестный режим: " + mode);
-                    printUsage();
-                    System.exit(2);
+        Scanner scanner = new Scanner(System.in);
+
+        if (graphics == null) {
+            graphics = askGraphics(scanner);
+        }
+        if (mode == null) {
+            mode = askMode(scanner);
+        }
+
+        switch (graphics.toLowerCase()) {
+            case "console" -> runConsole(scanner, mode);
+            case "gui"     -> runGui(mode);
+            default -> {
+                System.err.println("Неизвестная графика: " + graphics);
+                System.err.println("Ожидается: console | gui");
+                System.exit(1);
             }
-        } catch (Exception e) {
-            System.err.println("Ошибка: " + e.getMessage());
-            e.printStackTrace();
-        } finally {
-            System.out.println("Сессия игры завершена.");
         }
     }
 
-    private static void printUsage() {
-        System.out.println("Использование: java checkers.Main [demo|ai|pvp]");
+    // ---------- Консольное меню ----------
+
+    private static String askGraphics(Scanner scanner) {
+        System.out.println("=== Шашки ===");
+        System.out.println("Выберите графику:");
+        System.out.println("  1) Консоль");
+        System.out.println("  2) Графика (Swing)");
+        System.out.print("Ваш выбор [1-2]: ");
+
+        String choice = scanner.nextLine().trim();
+        return switch (choice) {
+            case "1", "console" -> "console";
+            case "2", "gui"     -> "gui";
+            default -> {
+                System.err.println("Неверный выбор: " + choice);
+                System.exit(1);
+                yield null;
+            }
+        };
     }
 
-    private static void runDemo() {
-        Player white = PlayerFactory.createAi("Белый-ИИ");
-        Player black = PlayerFactory.createAi("Чёрный-ИИ");
-        new Game(white, black).play();
+    private static String askMode(Scanner scanner) {
+        System.out.println();
+        System.out.println("Выберите режим:");
+        System.out.println("  1) demo — компьютер против компьютера");
+        System.out.println("  2) play — человек против компьютера");
+        System.out.print("Ваш выбор [1-2]: ");
+
+        String choice = scanner.nextLine().trim();
+        return switch (choice) {
+            case "1", "demo" -> "demo";
+            case "2", "play" -> "play";
+            default -> {
+                System.err.println("Неверный выбор: " + choice);
+                System.exit(1);
+                yield null;
+            }
+        };
     }
 
-    private static void runHumanVsComputer(Scanner scanner) {
-        Player white = PlayerFactory.createHuman(scanner, "Человек");
-        Player black = PlayerFactory.createAi("Компьютер");
-        new Game(white, black).play();
+    // ---------- Запуск консольной версии ----------
+
+    private static void runConsole(Scanner scanner, String mode) {
+        Player white;
+        Player black;
+
+        if ("demo".equalsIgnoreCase(mode)) {
+            white = PlayerFactory.createAi("Белые AI");
+            black = PlayerFactory.createAi("Чёрные AI");
+        } else {
+            white = PlayerFactory.createHuman(scanner, "Человек");
+            black = PlayerFactory.createAi("Компьютер");
+        }
+
+        Game game = new Game(white, black);
+        game.play();
     }
 
-    private static void runPlayerVsPlayer(Scanner scanner) {
-        Player white = PlayerFactory.createHuman(scanner, "Игрок-1 (Белые)");
-        Player black = PlayerFactory.createHuman(scanner, "Игрок-2 (Чёрные)");
-        new Game(white, black).play();
+    // ---------- Запуск графической версии ----------
+
+    private static void runGui(String mode) {
+        // Swing нужно запускать в EDT
+        SwingUtilities.invokeLater(() -> new CheckersGUI(mode));
     }
 }

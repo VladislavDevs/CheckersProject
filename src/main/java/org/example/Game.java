@@ -38,6 +38,10 @@ public class Game {
         listeners.add(listener);
     }
 
+    public Board getBoard() {
+        return board;
+    }
+
     private void emit(String event) {
         listeners.forEach(l -> l.accept(event));
     }
